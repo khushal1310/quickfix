@@ -593,7 +593,7 @@ export default function CustomerDashboard() {
       const reqs = reqsRes.data;
       if (reqs) {
         // Formulate custom acceptsCount join count
-        const formattedReqs = reqs.map(r => ({
+        const formattedReqs = reqs.map((r: any) => ({
           ...r,
           acceptsCount: r.provider_accepts?.[0]?.count || 0
         }));
@@ -1079,7 +1079,7 @@ export default function CustomerDashboard() {
           reason: disputeReason,
           description: disputeDesc,
           status: 'PENDING',
-          reporter_custom_id: user.custom_user_id || 'N/A',
+          reporter_custom_id: user?.custom_user_id || 'N/A',
           reported_custom_id: disputeOrder.provider?.custom_user_id || 'N/A'
         });
 

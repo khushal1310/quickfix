@@ -174,7 +174,7 @@ class MockAdminQueryBuilder {
       }
 
       if (this.action === 'update') {
-        let targetQuery: any = {};
+        const targetQuery: any = {};
         if (this.idVal) {
           targetQuery.id = this.idVal;
         } else {
@@ -185,7 +185,7 @@ class MockAdminQueryBuilder {
         }
 
         const items = await col.find(targetQuery).toArray();
-        const ids = items.map(i => i.id);
+        const ids = items.map((i: any) => i.id);
 
         await col.updateMany(
           { id: { $in: ids } },
@@ -201,7 +201,7 @@ class MockAdminQueryBuilder {
         const upserted: any[] = [];
 
         for (const item of upsertItems) {
-          let query: any = {};
+          const query: any = {};
           if (this.onConflictCol) {
             const cols = this.onConflictCol.split(',').map((c: string) => c.trim());
             cols.forEach((col: string) => {
@@ -235,7 +235,7 @@ class MockAdminQueryBuilder {
       }
 
       if (this.action === 'delete') {
-        let targetQuery: any = {};
+        const targetQuery: any = {};
         if (this.idVal) {
           targetQuery.id = this.idVal;
         } else {
@@ -284,9 +284,9 @@ class MockAdminQueryBuilder {
       // Resolve JOINS
       if (records.length > 0) {
         if (this.table === 'service_requests') {
-          const catIds = records.map(r => r.category_id).filter(Boolean);
-          const custIds = records.map(r => r.customer_id).filter(Boolean);
-          const reqIds = records.map(r => r.id).filter(Boolean);
+          const catIds = records.map((r: any) => r.category_id).filter(Boolean);
+          const custIds = records.map((r: any) => r.customer_id).filter(Boolean);
+          const reqIds = records.map((r: any) => r.id).filter(Boolean);
 
           const categories = await mongoDb.collection('service_categories').find({ id: { $in: catIds } }).toArray();
           const customers = await mongoDb.collection('users').find({ id: { $in: custIds } }).toArray();
@@ -294,37 +294,37 @@ class MockAdminQueryBuilder {
           const accepts = await mongoDb.collection('provider_accepts').find({ request_id: { $in: reqIds }, status: 'ACCEPTED' }).toArray();
 
           for (const record of records) {
-            record.category = categories.find(c => c.id === record.category_id) || null;
-            record.customer = customers.find(c => c.id === record.customer_id) || null;
-            record.request_images = images.filter(img => img.request_id === record.id);
-            const count = accepts.filter(a => a.request_id === record.id).length;
+            record.category = categories.find((c: any) => c.id === record.category_id) || null;
+            record.customer = customers.find((c: any) => c.id === record.customer_id) || null;
+            record.request_images = images.filter((img: any) => img.request_id === record.id);
+            const count = accepts.filter((a: any) => a.request_id === record.id).length;
             record.provider_accepts = [{ count }];
           }
         }
 
         if (this.table === 'orders') {
-          const reqIds = records.map(r => r.request_id).filter(Boolean);
-          const custIds = records.map(r => r.customer_id).filter(Boolean);
-          const provIds = records.map(r => r.provider_id).filter(Boolean);
+          const reqIds = records.map((r: any) => r.request_id).filter(Boolean);
+          const custIds = records.map((r: any) => r.customer_id).filter(Boolean);
+          const provIds = records.map((r: any) => r.provider_id).filter(Boolean);
 
           const requests = await mongoDb.collection('service_requests').find({ id: { $in: reqIds } }).toArray();
           const customers = await mongoDb.collection('users').find({ id: { $in: custIds } }).toArray();
           const providers = await mongoDb.collection('users').find({ id: { $in: provIds } }).toArray();
 
-          const catIds = requests.map(r => r.category_id).filter(Boolean);
-          const reqItemIds = requests.map(r => r.id).filter(Boolean);
+          const catIds = requests.map((r: any) => r.category_id).filter(Boolean);
+          const reqItemIds = requests.map((r: any) => r.id).filter(Boolean);
           const categories = await mongoDb.collection('service_categories').find({ id: { $in: catIds } }).toArray();
           const images = await mongoDb.collection('request_images').find({ request_id: { $in: reqItemIds } }).toArray();
 
           for (const reqItem of requests) {
-            reqItem.category = categories.find(c => c.id === reqItem.category_id) || null;
-            reqItem.request_images = images.filter(img => img.request_id === reqItem.id);
+            reqItem.category = categories.find((c: any) => c.id === reqItem.category_id) || null;
+            reqItem.request_images = images.filter((img: any) => img.request_id === reqItem.id);
           }
 
           for (const record of records) {
-            record.request = requests.find(r => r.id === record.request_id) || null;
-            record.customer = customers.find(u => u.id === record.customer_id) || null;
-            record.provider = providers.find(u => u.id === record.provider_id) || null;
+            record.request = requests.find((r: any) => r.id === record.request_id) || null;
+            record.customer = customers.find((u: any) => u.id === record.customer_id) || null;
+            record.provider = providers.find((u: any) => u.id === record.provider_id) || null;
           }
         }
       }

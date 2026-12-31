@@ -78,8 +78,8 @@ export default function AdminPanel() {
         .order('created_at', { ascending: false });
 
       const usersArray = allUsers || [];
-      const customersCount = usersArray.filter(u => u.role === 'customer').length;
-      const providersCount = usersArray.filter(u => u.role === 'provider').length;
+      const customersCount = usersArray.filter((u: any) => u.role === 'customer').length;
+      const providersCount = usersArray.filter((u: any) => u.role === 'provider').length;
       setUsersList(usersArray);
 
       // 2. Fetch Active orders count
@@ -95,7 +95,7 @@ export default function AdminPanel() {
         .order('created_at', { ascending: false });
       
       const disputesArray = disputes || [];
-      const pendingDisputesCount = disputesArray.filter(d => d.status === 'PENDING').length;
+      const pendingDisputesCount = disputesArray.filter((d: any) => d.status === 'PENDING').length;
       setDisputesList(disputesArray);
 
       // 4. Fetch Revenue (sum of all platform fees in transactions)
@@ -104,7 +104,7 @@ export default function AdminPanel() {
         .select('amount')
         .eq('type', 'Fee Deduction');
       
-      const totalRev = txns?.reduce((acc, curr) => acc + parseFloat(curr.amount), 0) || 0;
+      const totalRev = txns?.reduce((acc: number, curr: any) => acc + parseFloat(curr.amount), 0) || 0;
 
       // Set metrics
       setMetrics({
@@ -894,7 +894,7 @@ export default function AdminPanel() {
                         This selfie was uploaded by the provider during Aadhaar verification to match details.
                       </p>
                       <Button 
-                        size="xs" 
+                        size="sm" 
                         variant="outline" 
                         className="rounded-lg h-7 font-bold text-xs"
                         onClick={() => setPreviewImage(selectedUser.selfie_url)}

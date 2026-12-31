@@ -4,7 +4,7 @@ import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
+import { motion, useMotionValue, useSpring, type HTMLMotionProps } from "framer-motion";
 
 const buttonVariants = cva(
   "relative overflow-hidden inline-flex items-center justify-center whitespace-nowrap rounded-xl text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 select-none",
@@ -109,7 +109,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         whileHover={{ scale: 1.02 }}
         className={cn(buttonVariants({ variant, size, className }))}
         type={props.type || "button"}
-        {...props}
+        {...(props as HTMLMotionProps<"button">)}
       >
         {/* Spotlighting Radial Gradient Layer */}
         {isHovered && (

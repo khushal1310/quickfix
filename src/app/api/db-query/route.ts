@@ -229,9 +229,9 @@ export async function POST(req: NextRequest) {
       // 5. Resolve Joins and Counts
       if (records.length > 0) {
         if (table === 'service_requests') {
-          const catIds = records.map(r => r.category_id).filter(Boolean);
-          const custIds = records.map(r => r.customer_id).filter(Boolean);
-          const reqIds = records.map(r => r.id).filter(Boolean);
+          const catIds = records.map((r: any) => r.category_id).filter(Boolean);
+          const custIds = records.map((r: any) => r.customer_id).filter(Boolean);
+          const reqIds = records.map((r: any) => r.id).filter(Boolean);
 
           const categories = await mongoDb.collection('service_categories').find({ id: { $in: catIds } }).toArray();
           const customers = await mongoDb.collection('users').find({ id: { $in: custIds } }).toArray();
@@ -239,75 +239,75 @@ export async function POST(req: NextRequest) {
           const accepts = await mongoDb.collection('provider_accepts').find({ request_id: { $in: reqIds }, status: 'ACCEPTED' }).toArray();
 
           for (const record of records) {
-            record.category = categories.find(c => c.id === record.category_id) || null;
-            record.customer = customers.find(c => c.id === record.customer_id) || null;
-            record.request_images = images.filter(img => img.request_id === record.id);
-            const count = accepts.filter(a => a.request_id === record.id).length;
+            record.category = categories.find((c: any) => c.id === record.category_id) || null;
+            record.customer = customers.find((c: any) => c.id === record.customer_id) || null;
+            record.request_images = images.filter((img: any) => img.request_id === record.id);
+            const count = accepts.filter((a: any) => a.request_id === record.id).length;
             record.provider_accepts = [{ count }];
           }
         }
 
         if (table === 'provider_accepts') {
-          const provIds = records.map(r => r.provider_id).filter(Boolean);
+          const provIds = records.map((r: any) => r.provider_id).filter(Boolean);
           const providers = await mongoDb.collection('users').find({ id: { $in: provIds } }).toArray();
           for (const record of records) {
-            record.provider = providers.find(u => u.id === record.provider_id) || null;
+            record.provider = providers.find((u: any) => u.id === record.provider_id) || null;
           }
         }
 
         if (table === 'orders') {
-          const reqIds = records.map(r => r.request_id).filter(Boolean);
-          const custIds = records.map(r => r.customer_id).filter(Boolean);
-          const provIds = records.map(r => r.provider_id).filter(Boolean);
+          const reqIds = records.map((r: any) => r.request_id).filter(Boolean);
+          const custIds = records.map((r: any) => r.customer_id).filter(Boolean);
+          const provIds = records.map((r: any) => r.provider_id).filter(Boolean);
 
           const requests = await mongoDb.collection('service_requests').find({ id: { $in: reqIds } }).toArray();
           const customers = await mongoDb.collection('users').find({ id: { $in: custIds } }).toArray();
           const providers = await mongoDb.collection('users').find({ id: { $in: provIds } }).toArray();
 
-          const catIds = requests.map(r => r.category_id).filter(Boolean);
-          const reqItemIds = requests.map(r => r.id).filter(Boolean);
+          const catIds = requests.map((r: any) => r.category_id).filter(Boolean);
+          const reqItemIds = requests.map((r: any) => r.id).filter(Boolean);
           const categories = await mongoDb.collection('service_categories').find({ id: { $in: catIds } }).toArray();
           const images = await mongoDb.collection('request_images').find({ request_id: { $in: reqItemIds } }).toArray();
 
           for (const reqItem of requests) {
-            reqItem.category = categories.find(c => c.id === reqItem.category_id) || null;
-            reqItem.request_images = images.filter(img => img.request_id === reqItem.id);
+            reqItem.category = categories.find((c: any) => c.id === reqItem.category_id) || null;
+            reqItem.request_images = images.filter((img: any) => img.request_id === reqItem.id);
           }
 
           for (const record of records) {
-            record.request = requests.find(r => r.id === record.request_id) || null;
-            record.customer = customers.find(u => u.id === record.customer_id) || null;
-            record.provider = providers.find(u => u.id === record.provider_id) || null;
+            record.request = requests.find((r: any) => r.id === record.request_id) || null;
+            record.customer = customers.find((u: any) => u.id === record.customer_id) || null;
+            record.provider = providers.find((u: any) => u.id === record.provider_id) || null;
           }
         }
 
         if (table === 'chat_messages') {
-          const senderIds = records.map(r => r.sender_id).filter(Boolean);
+          const senderIds = records.map((r: any) => r.sender_id).filter(Boolean);
           const senders = await mongoDb.collection('users').find({ id: { $in: senderIds } }).toArray();
           for (const record of records) {
-            record.sender = senders.find(u => u.id === record.sender_id) || null;
+            record.sender = senders.find((u: any) => u.id === record.sender_id) || null;
           }
         }
 
         if (table === 'disputes') {
-          const ordIds = records.map(r => r.order_id).filter(Boolean);
+          const ordIds = records.map((r: any) => r.order_id).filter(Boolean);
           const orders = await mongoDb.collection('orders').find({ id: { $in: ordIds } }).toArray();
           
-          const reqIds = orders.map(o => o.request_id).filter(Boolean);
-          const custIds = orders.map(o => o.customer_id).filter(Boolean);
-          const provIds = orders.map(o => o.provider_id).filter(Boolean);
+          const reqIds = orders.map((o: any) => o.request_id).filter(Boolean);
+          const custIds = orders.map((o: any) => o.customer_id).filter(Boolean);
+          const provIds = orders.map((o: any) => o.provider_id).filter(Boolean);
 
           const requests = await mongoDb.collection('service_requests').find({ id: { $in: reqIds } }).toArray();
           const users = await mongoDb.collection('users').find({ id: { $in: [...custIds, ...provIds] } }).toArray();
 
           for (const ord of orders) {
-            ord.request = requests.find(r => r.id === ord.request_id) || null;
-            ord.customer = users.find(u => u.id === ord.customer_id) || null;
-            ord.provider = users.find(u => u.id === ord.provider_id) || null;
+            ord.request = requests.find((r: any) => r.id === ord.request_id) || null;
+            ord.customer = users.find((u: any) => u.id === ord.customer_id) || null;
+            ord.provider = users.find((u: any) => u.id === ord.provider_id) || null;
           }
 
           for (const record of records) {
-            record.order = orders.find(o => o.id === record.order_id) || null;
+            record.order = orders.find((o: any) => o.id === record.order_id) || null;
           }
         }
       }
@@ -377,7 +377,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'update') {
-      let targetQuery: any = {};
+      const targetQuery: any = {};
 
       if (id) {
         targetQuery.id = id;
@@ -391,7 +391,7 @@ export async function POST(req: NextRequest) {
       }
 
       const items = await col.find(targetQuery).toArray();
-      const ids = items.map(i => i.id);
+      const ids = items.map((i: any) => i.id);
 
       await col.updateMany(
         { id: { $in: ids } },
@@ -411,7 +411,7 @@ export async function POST(req: NextRequest) {
         const itemCopy = { ...item };
         delete itemCopy.onConflict;
 
-        let query: any = {};
+        const query: any = {};
         if (onConflict) {
           const cols = onConflict.split(',').map((c: string) => c.trim());
           cols.forEach((col: string) => {
@@ -445,7 +445,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'delete') {
-      let targetQuery: any = {};
+      const targetQuery: any = {};
 
       if (id) {
         targetQuery.id = id;

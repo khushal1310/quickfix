@@ -15,6 +15,7 @@ export interface User {
   customUserId?: string;
   selfie_url?: string;
   kyc_status?: string;
+  kycStatus?: string;
   verification_status?: string;
   completed_orders_count?: number;
 }

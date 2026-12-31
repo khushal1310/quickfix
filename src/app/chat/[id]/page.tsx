@@ -127,7 +127,7 @@ export default function ChatRoomPage() {
         schema: 'public', 
         table: 'chat_messages', 
         filter: `room_id=eq.${room.id}` 
-      }, async (payload) => {
+      }, async (payload: any) => {
         // Fetch new message with sender profile
         const { data: newMsg } = await supabase
           .from('chat_messages')
@@ -156,7 +156,7 @@ export default function ChatRoomPage() {
         fetchMessages(room.id);
       })
       // Listen to Broadcast Typing event
-      .on('broadcast', { event: 'typing' }, ({ payload }) => {
+      .on('broadcast', { event: 'typing' }, ({ payload }: { payload: any }) => {
         if (payload.userId !== user.id) {
           setOtherUserTyping(payload.isTyping);
         }
@@ -168,7 +168,7 @@ export default function ChatRoomPage() {
         const otherUserInRoom = Object.values(state).flat().some((p: any) => p.userId === otherUser?.id);
         setOtherUserOnline(otherUserInRoom);
       })
-      .subscribe(async (status) => {
+      .subscribe(async (status: string) => {
         if (status === 'SUBSCRIBED') {
           // Track user presence
           await channel.track({ userId: user.id, onlineAt: new Date().toISOString() });

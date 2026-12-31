@@ -309,7 +309,7 @@ export function DobPickerModal({ userId, onSaveSuccess }: DobPickerModalProps) {
 
             <div className="space-y-4">
               <p className="text-xs text-muted-foreground font-semibold">
-                *Your birthday won't be shown publicly
+                *Your birthday won&apos;t be shown publicly
               </p>
               <Button
                 onClick={handleDobConfirm}

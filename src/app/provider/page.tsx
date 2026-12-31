@@ -379,14 +379,14 @@ export default function ProviderDashboard() {
       }
 
       const accepts = acceptsRes.data;
-      const acceptedIds = accepts?.filter(a => a.status === 'ACCEPTED').map(a => a.request_id) || [];
-      const rejectedIds = accepts?.filter(a => a.status === 'REJECTED').map(a => a.request_id) || [];
+      const acceptedIds = accepts?.filter((a: any) => a.status === 'ACCEPTED').map((a: any) => a.request_id) || [];
+      const rejectedIds = accepts?.filter((a: any) => a.status === 'REJECTED').map((a: any) => a.request_id) || [];
       setAcceptedRequestsIds(acceptedIds);
 
       const reqs = reqsRes.data;
       if (reqs) {
         // Filter out rejected ones and those outside the radial dispatch limits
-        const filteredReqs = reqs.filter(r => {
+        const filteredReqs = reqs.filter((r: any) => {
           if (rejectedIds.includes(r.id)) return false;
           
           const elapsedSeconds = (getSyncedNow() - new Date(r.created_at || new Date()).getTime()) / 1000;
@@ -413,9 +413,9 @@ export default function ProviderDashboard() {
         });
         
         // Check for new requests to trigger notification toast and audio alert
-        const currentIds = filteredReqs.map(r => r.id);
+        const currentIds = filteredReqs.map((r: any) => r.id);
         const prevIds = prevRequestIdsRef.current;
-        const newReqs = filteredReqs.filter(r => !prevIds.includes(r.id));
+        const newReqs = filteredReqs.filter((r: any) => !prevIds.includes(r.id));
         
         if (newReqs.length > 0 && prevIds.length > 0) {
           try {
@@ -424,14 +424,14 @@ export default function ProviderDashboard() {
             audio.play().catch(e => console.log('Audio playback blocked by browser policy.'));
           } catch (e) {}
           
-          newReqs.forEach(req => {
+          newReqs.forEach((req: any) => {
             toastSuccess(`New nearby task: ${req.category?.name || 'Service Requested'} (₹${req.budget || ''})`);
           });
 
           // Schedule local notifications for background/system integration
           try {
             LocalNotifications.schedule({
-              notifications: newReqs.map((req, index) => ({
+              notifications: newReqs.map((req: any, index: number) => ({
                 title: `🛠️ New Service Request Nearby!`,
                 body: `${req.category?.name || 'Helper Request'} in ${req.city || 'your area'} (₹${req.budget || 'Open Budget'})`,
                 id: Math.floor(Math.random() * 1000000) + index,

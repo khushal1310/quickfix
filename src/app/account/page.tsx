@@ -58,6 +58,7 @@ interface UserDBDetails {
   completedOrdersCount?: number;
   serviceCategory?: string;
   selfieUrl?: string;
+  aadhaar_number?: string;
 }
 
 // Resolver for provider badges
@@ -119,7 +120,7 @@ export default function AccountPage() {
   // Aadhaar KYC state variables
   const [aadhaarNumber, setAadhaarNumber] = useState('');
   const [aadhaarFile, setAadhaarFile] = useState<File | null>(null);
-  const [kycStep, setKycStep] = useState<'input' | 'loading' | 'otp' | 'success'>('input');
+  const [kycStep, setKycStep] = useState<'input' | 'loading' | 'otp' | 'pending' | 'success'>('input');
   const [loadingStepText, setLoadingStepText] = useState('');
   const [kycOtp, setKycOtp] = useState('');
   const [kycSubmitting, setKycSubmitting] = useState(false);
@@ -814,7 +815,9 @@ export default function AccountPage() {
                     {profile.fullName}
                   </h2>
                   {profile.verificationStatus === 'verified' && (
-                    <ShieldCheck className="h-5 w-5 text-blue-500 fill-blue-500/10 shrink-0" title="Background Verified" />
+                    <span title="Background Verified" className="inline-flex shrink-0">
+                      <ShieldCheck className="h-5 w-5 text-blue-500 fill-blue-500/10" />
+                    </span>
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground font-semibold mt-0.5">
@@ -1735,7 +1738,7 @@ export default function AccountPage() {
                         </div>
                         {rev.comment && (
                           <p className="text-xs text-muted-foreground leading-normal italic">
-                            "{rev.comment}"
+                            &ldquo;{rev.comment}&rdquo;
                           </p>
                         )}
                       </div>

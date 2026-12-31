@@ -36,7 +36,7 @@ export async function middleware(req: NextRequest) {
       algorithms: ['HS256'],
     });
 
-    const userRole = payload.user_metadata?.role;
+    const userRole = (payload as { user_metadata?: { role?: string } }).user_metadata?.role;
 
     // Check specific role path matches
     if (pathname.startsWith('/customer') && userRole !== 'customer') {

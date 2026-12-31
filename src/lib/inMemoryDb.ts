@@ -6,9 +6,14 @@ const adminPasswordHash = bcryptjs.hashSync('admin', 10);
 
 console.log('[QuickFix Database Simulator] Running in Offline Mock Mode (In-Memory).');
 
-// In-memory collections - these persist across warm serverless invocations
-// but reset on cold starts. Perfect for demo/portfolio deployments.
-const collections: Record<string, any[]> = {
+// In-memory collections - persisted on globalThis so all Next.js route bundles share the same store
+const globalForDb = globalThis as typeof globalThis & {
+  __qfInMemoryCollections?: Record<string, any[]>;
+};
+
+const collections: Record<string, any[]> =
+  globalForDb.__qfInMemoryCollections ??
+  (globalForDb.__qfInMemoryCollections = {
   users: [
     {
       id: 'user-admin-1',
@@ -134,7 +139,7 @@ const collections: Record<string, any[]> = {
   disputes: [],
   user_otps: [],
   notifications: []
-};
+});
 
 // --- Query helpers ---
 function matchesQuery(item: any, query: any): boolean {
