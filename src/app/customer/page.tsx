@@ -115,12 +115,16 @@ function LiveTrackingSimulator({ order }: { order: any }) {
   const currentLat = order.provider?.latitude;
   const currentLng = order.provider?.longitude;
 
-  // Customer's request GPS location
-  const destLat = order.request?.latitude;
-  const destLng = order.request?.longitude;
+  // Customer's request GPS location (fallback to customer's last known GPS)
+  const destLat = order.request?.latitude ?? order.customer?.latitude;
+  const destLng = order.request?.longitude ?? order.customer?.longitude;
 
   // If either location is missing, show waiting state
-  const hasRealCoords = currentLat && currentLng && destLat && destLng;
+  const hasRealCoords =
+    typeof currentLat === 'number' &&
+    typeof currentLng === 'number' &&
+    typeof destLat === 'number' &&
+    typeof destLng === 'number';
 
   const distance = hasRealCoords ? getDistanceKm(currentLat, currentLng, destLat, destLng) : 0;
   const etaMin = distance > 0.05 ? Math.max(1, Math.round(distance * 2)) : 0;
@@ -336,29 +340,41 @@ export default function CustomerDashboard() {
 
   // Automatically query user geolocation on page load
   useEffect(() => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        async (position) => {
-          const { latitude, longitude } = position.coords;
-          setReqLatitude(latitude);
-          setReqLongitude(longitude);
-          
-          // Silently update user record in database
-          if (user) {
-            await supabase
-              .from('users')
-              .update({
-                latitude,
-                longitude
-              })
-              .eq('id', user.id);
-          }
-        },
-        (err) => {
-          console.warn('Auto-geolocation denied/failed.', err);
+    if (!navigator.geolocation) return;
+
+    const handleSuccess = async (position: GeolocationPosition) => {
+      const { latitude, longitude } = position.coords;
+      setReqLatitude(latitude);
+      setReqLongitude(longitude);
+
+      // Silently update user record in database
+      if (user) {
+        await supabase
+          .from('users')
+          .update({
+            latitude,
+            longitude
+          })
+          .eq('id', user.id);
+      }
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      handleSuccess,
+      (err) => {
+        if (err.code !== 1) {
+          // Fallback to network/WiFi-based location if high-accuracy GPS fails/times out
+          navigator.geolocation.getCurrentPosition(
+            handleSuccess,
+            (fallbackErr) => console.warn('Auto-geolocation failed:', fallbackErr),
+            { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+          );
+        } else {
+          console.warn('Auto-geolocation permission denied.', err);
         }
-      );
-    }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+    );
   }, [user]);
 
   const handleAddressSearchChange = async (query: string) => {
@@ -636,82 +652,109 @@ export default function CustomerDashboard() {
     }
 
     setFetchingLocation(true);
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords;
-        setReqLatitude(latitude);
-        setReqLongitude(longitude);
-        try {
-          // 6s timeout for Nominatim fetch via AbortController
-          const controller = new AbortController();
-          const fetchTimeout = setTimeout(() => controller.abort(), 6000);
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=en&zoom=18&addressdetails=1`,
-            { signal: controller.signal }
-          );
-          clearTimeout(fetchTimeout);
 
-          if (res.ok) {
-            const data = await res.json();
-            const addr = data.address || {};
+    const onLocationSuccess = async (position: GeolocationPosition) => {
+      const { latitude, longitude } = position.coords;
+      setReqLatitude(latitude);
+      setReqLongitude(longitude);
+      if (user) {
+        supabase
+          .from('users')
+          .update({ latitude, longitude })
+          .eq('id', user.id)
+          .then(() => {});
+      }
+      try {
+        // 6s timeout for Nominatim fetch via AbortController
+        const controller = new AbortController();
+        const fetchTimeout = setTimeout(() => controller.abort(), 6000);
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=en&zoom=18&addressdetails=1`,
+          { signal: controller.signal }
+        );
+        clearTimeout(fetchTimeout);
 
-            // Street / area
-            const road = addr.road || addr.pedestrian || addr.path || addr.footway || '';
-            const neighbourhood = addr.neighbourhood || addr.suburb || addr.quarter || addr.village || '';
-            const county = addr.county || addr.district || '';
-            const areaParts = [road, neighbourhood].filter(Boolean);
-            const streetAndArea = areaParts.length > 0
-              ? areaParts.join(', ')
-              : (county || 'Local Area');
+        if (res.ok) {
+          const data = await res.json();
+          const addr = data.address || {};
 
-            // City
-            const cityName = addr.city || addr.town || addr.municipality ||
-                             addr.state_district || addr.state || 'Local City';
+          // Street / area
+          const road = addr.road || addr.pedestrian || addr.path || addr.footway || '';
+          const neighbourhood = addr.neighbourhood || addr.suburb || addr.quarter || addr.village || '';
+          const county = addr.county || addr.district || '';
+          const areaParts = [road, neighbourhood].filter(Boolean);
+          const streetAndArea = areaParts.length > 0
+            ? areaParts.join(', ')
+            : (county || 'Local Area');
 
-            // Nearest landmark from GPS
-            const nearbyPlace = addr.amenity || addr.tourism || addr.leisure ||
-                                addr.place_of_worship || addr.shop || addr.building || '';
+          // City
+          const cityName = addr.city || addr.town || addr.municipality ||
+                           addr.state_district || addr.state || 'Local City';
 
-            // Full readable address for search input
-            const searchLabel = [road, neighbourhood, cityName].filter(Boolean).join(', ');
+          // Nearest landmark from GPS
+          const nearbyPlace = addr.amenity || addr.tourism || addr.leisure ||
+                              addr.place_of_worship || addr.shop || addr.building || '';
 
-            setArea(streetAndArea);
-            setCity(cityName);
-            setAddressSearchQuery(searchLabel);
-            if (nearbyPlace) setLandmark(nearbyPlace);
+          // Full readable address for search input
+          const searchLabel = [road, neighbourhood, cityName].filter(Boolean).join(', ');
 
-            toastSuccess('📍 Location prefilled using GPS!');
-          } else {
-            throw new Error('Reverse geocoding failed');
-          }
-        } catch (e: any) {
-          // Even if Nominatim fails, coords are saved
-          if (e?.name === 'AbortError') {
-            toastSuccess(`📍 GPS coordinates saved! Enter area manually.`);
-          } else {
-            console.error(e);
-            toastSuccess('📍 GPS coordinates saved!');
-          }
-        } finally {
-          setFetchingLocation(false);
-        }
-      },
-      (error) => {
-        setFetchingLocation(false);
-        if (error.code === 1) {
-          toastError('Location permission denied. Browser settings ma allow karo.');
-        } else if (error.code === 2) {
-          toastError('Location unavailable. GPS/network check karo.');
-        } else if (error.code === 3) {
-          toastError('GPS timeout. Fari try karo ya address manually dakhlo.');
+          setArea(streetAndArea);
+          setCity(cityName);
+          setAddressSearchQuery(searchLabel);
+          if (nearbyPlace) setLandmark(nearbyPlace);
+
+          toastSuccess('📍 Location prefilled using GPS!');
         } else {
-          toastError('Location na madi. Address manually dakhlo.');
+          throw new Error('Reverse geocoding failed');
+        }
+      } catch (e: any) {
+        // Even if Nominatim fails, coords are saved
+        if (e?.name === 'AbortError') {
+          toastSuccess(`📍 GPS coordinates saved! Enter area manually.`);
+        } else {
+          console.error(e);
+          toastSuccess('📍 GPS coordinates saved!');
+        }
+      } finally {
+        setFetchingLocation(false);
+      }
+    };
+
+    const onLocationError = (error: GeolocationPositionError) => {
+      setFetchingLocation(false);
+      if (error.code === 1) {
+        toastError('Location permission denied. Browser settings ma allow karo.');
+      } else if (error.code === 2) {
+        toastError('Location unavailable. GPS/network check karo.');
+      } else if (error.code === 3) {
+        toastError('GPS timeout. Fari try karo ya address manually dakhlo.');
+      } else {
+        toastError('Location na madi. Address manually dakhlo.');
+      }
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      onLocationSuccess,
+      (error) => {
+        if (error.code !== 1) {
+          // Retry with network/WiFi positioning if high-accuracy GPS fails or times out
+          navigator.geolocation.getCurrentPosition(
+            onLocationSuccess,
+            onLocationError,
+            {
+              enableHighAccuracy: false,
+              timeout: 10000,
+              maximumAge: 60000,
+            }
+          );
+        } else {
+          onLocationError(error);
         }
       },
       {
-        enableHighAccuracy: false, // Network/WiFi use kare — satellite karta fast
-        timeout: 8000,             // 8 second ma give up
-        maximumAge: 30000,         // 30 second purani cached location vaaprse — instant!
+        enableHighAccuracy: true,
+        timeout: 8000,
+        maximumAge: 15000,
       }
     );
   };
@@ -853,6 +896,32 @@ export default function CustomerDashboard() {
         combinedArea = `${combinedArea} (Landmark: ${landmark})`;
       }
 
+      let finalLat = reqLatitude;
+      let finalLng = reqLongitude;
+
+      // Fallback geocode if customer entered address manually without GPS fix
+      if ((finalLat === null || finalLng === null) && (area || city)) {
+        try {
+          const controller = new AbortController();
+          const tId = setTimeout(() => controller.abort(), 4000);
+          const q = encodeURIComponent([area, city].filter(Boolean).join(', '));
+          const geoRes = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&q=${q}&limit=1`,
+            { signal: controller.signal }
+          );
+          clearTimeout(tId);
+          if (geoRes.ok) {
+            const geoData = await geoRes.json();
+            if (Array.isArray(geoData) && geoData.length > 0) {
+              finalLat = parseFloat(geoData[0].lat);
+              finalLng = parseFloat(geoData[0].lon);
+            }
+          }
+        } catch {
+          // Ignore geocoding timeout/error
+        }
+      }
+
       // 1. Insert Request record
       const { data: request, error: reqError } = await supabase
         .from('service_requests')
@@ -864,8 +933,8 @@ export default function CustomerDashboard() {
           city,
           budget: budget ? parseFloat(budget) : null,
           status: 'OPEN',
-          latitude: reqLatitude,
-          longitude: reqLongitude,
+          latitude: finalLat,
+          longitude: finalLng,
         })
         .select('*')
         .single();

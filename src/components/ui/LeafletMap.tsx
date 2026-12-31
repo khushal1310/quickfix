@@ -11,7 +11,7 @@ interface LeafletMapProps {
 }
 
 export function LeafletMap({ providerLat, providerLng, customerLat, customerLng, orderId }: LeafletMapProps) {
-  const mapContainerId = `map-${orderId}`;
+  const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const markerProviderRef = useRef<any>(null);
   const markerCustomerRef = useRef<any>(null);
@@ -31,6 +31,7 @@ export function LeafletMap({ providerLat, providerLng, customerLat, customerLng,
       document.head.appendChild(link);
     }
 
+    let interval: ReturnType<typeof setInterval> | null = null;
     const scriptId = 'leaflet-js';
     if (!document.getElementById(scriptId)) {
       const script = document.createElement('script');
@@ -43,14 +44,18 @@ export function LeafletMap({ providerLat, providerLng, customerLat, customerLng,
       if ((window as any).L) {
         setMapLoaded(true);
       } else {
-        const interval = setInterval(() => {
+        interval = setInterval(() => {
           if ((window as any).L) {
             setMapLoaded(true);
-            clearInterval(interval);
+            if (interval) clearInterval(interval);
           }
         }, 100);
       }
     }
+
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, []);
 
   const boundsFitRef = useRef(false);
@@ -64,14 +69,12 @@ export function LeafletMap({ providerLat, providerLng, customerLat, customerLng,
   useEffect(() => {
     if (!mapLoaded || typeof window === 'undefined') return;
     const L = (window as any).L;
-    if (!L) return;
-
-    const container = document.getElementById(mapContainerId);
-    if (!container) return;
+    const container = mapContainerRef.current;
+    if (!L || !container) return;
 
     // Initialize Map if not already created
     if (!mapRef.current) {
-      mapRef.current = L.map(mapContainerId, {
+      mapRef.current = L.map(container, {
         zoomControl: true,
         attributionControl: false
       }).setView([providerLat, providerLng], 15);
@@ -88,8 +91,14 @@ export function LeafletMap({ providerLat, providerLng, customerLat, customerLng,
       if (map) map.invalidateSize();
     }, 250);
 
+    const handleResize = () => {
+      if (map) map.invalidateSize();
+    };
+    window.addEventListener('resize', handleResize);
+
     return () => {
       clearTimeout(timeoutId);
+      window.removeEventListener('resize', handleResize);
       if (mapRef.current) {
         try {
           mapRef.current.remove();
@@ -102,7 +111,7 @@ export function LeafletMap({ providerLat, providerLng, customerLat, customerLng,
         polylineRef.current = null;
       }
     };
-  }, [mapLoaded, mapContainerId]);
+  }, [mapLoaded, orderId]);
 
   // 3. Update Markers, Route line, and Boundaries on Coordinate updates
   useEffect(() => {
@@ -192,7 +201,7 @@ export function LeafletMap({ providerLat, providerLng, customerLat, customerLng,
 
   return (
     <div className="relative w-full h-72 rounded-2xl overflow-hidden border border-border shadow-md">
-      <div id={mapContainerId} className="w-full h-full" style={{ background: '#f8f9fa' }} />
+      <div ref={mapContainerRef} className="w-full h-full" style={{ background: '#f8f9fa' }} />
       <div className="absolute bottom-2 left-2 bg-background/95 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-black text-foreground border border-border flex items-center gap-1.5 shadow-sm z-[999]">
         <span className="w-2 h-2 rounded-full bg-green-500 animate-ping" />
         Live Tracking (OSM)

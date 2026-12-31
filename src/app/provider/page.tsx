@@ -191,13 +191,18 @@ export default function ProviderDashboard() {
   }, []);
 
   const getInterpolatedCoordinates = (order: any) => {
-    const custLat = order.request?.latitude || null;
-    const custLng = order.request?.longitude || null;
+    const custLat = order.request?.latitude ?? order.customer?.latitude ?? null;
+    const custLng = order.request?.longitude ?? order.customer?.longitude ?? null;
 
-    const lat = providerLat || order.provider?.latitude || null;
-    const lng = providerLng || order.provider?.longitude || null;
+    const lat = providerLat ?? order.provider?.latitude ?? null;
+    const lng = providerLng ?? order.provider?.longitude ?? null;
 
-    if (!lat || !lng || !custLat || !custLng) {
+    if (
+      typeof lat !== 'number' ||
+      typeof lng !== 'number' ||
+      typeof custLat !== 'number' ||
+      typeof custLng !== 'number'
+    ) {
       return { lat, lng, custLat, custLng, progressPercent: 0, etaMin: 0, hasCoords: false };
     }
 
@@ -218,35 +223,74 @@ export default function ProviderDashboard() {
   useEffect(() => {
     if (!navigator.geolocation) return;
 
-    const watchId = navigator.geolocation.watchPosition(
-      async (pos) => {
-        const { latitude, longitude } = pos.coords;
-        setProviderLat(latitude);
-        setProviderLng(longitude);
+    let lastDbUpdate = 0;
+    let fallbackWatchId: number | null = null;
+    let permissionNotified = false;
 
-        // Silently update provider coordinates in database
-        if (user) {
-          await supabase
-            .from('users')
-            .update({
-              latitude,
-              longitude
-            })
-            .eq('id', user.id);
+    const updateLocation = async (pos: GeolocationPosition) => {
+      const { latitude, longitude } = pos.coords;
+      setProviderLat(latitude);
+      setProviderLng(longitude);
+
+      const now = Date.now();
+      if (user && now - lastDbUpdate > 4000) {
+        lastDbUpdate = now;
+        await supabase
+          .from('users')
+          .update({
+            latitude,
+            longitude
+          })
+          .eq('id', user.id);
+      }
+    };
+
+    // 1. Immediate initial GPS fix (with network fallback)
+    navigator.geolocation.getCurrentPosition(
+      updateLocation,
+      (err) => {
+        if (err.code === 1 && !permissionNotified) {
+          permissionNotified = true;
+          toastError('Location permission denied. Enable GPS in browser settings for live tracking.');
+        } else if (err.code !== 1) {
+          navigator.geolocation.getCurrentPosition(
+            updateLocation,
+            (fallbackErr) => console.warn('Initial provider geolocation failed:', fallbackErr),
+            { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+          );
         }
       },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+    );
+
+    // 2. Continuous live tracking with fallback watch
+    const watchId = navigator.geolocation.watchPosition(
+      updateLocation,
       (err) => {
         console.warn('Provider geolocation watch error:', err);
+        if (err.code === 1 && !permissionNotified) {
+          permissionNotified = true;
+          toastError('Location permission denied. Enable GPS in browser settings for live tracking.');
+        } else if (err.code !== 1 && fallbackWatchId === null) {
+          fallbackWatchId = navigator.geolocation.watchPosition(
+            updateLocation,
+            (fbErr) => console.warn('Provider fallback geolocation watch error:', fbErr),
+            { enableHighAccuracy: false, timeout: 15000, maximumAge: 30000 }
+          );
+        }
       },
       {
-        enableHighAccuracy: false, // WiFi/network — satellite karta fast
-        timeout: 10000,
-        maximumAge: 15000,         // 15s cached location allow
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 10000,
       }
     );
 
     return () => {
       navigator.geolocation.clearWatch(watchId);
+      if (fallbackWatchId !== null) {
+        navigator.geolocation.clearWatch(fallbackWatchId);
+      }
     };
   }, [user]);
 
